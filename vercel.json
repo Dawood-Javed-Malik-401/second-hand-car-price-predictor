@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/*.py": {
-      "includeFiles": "models/**"
+      "includeFiles": "{models/**,src/**}"
     }
   }
 }

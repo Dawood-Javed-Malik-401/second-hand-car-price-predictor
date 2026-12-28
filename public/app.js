@@ -1,6 +1,6 @@
 /* ==========================================================================
-   PakVal — Live ML Valuation & Automotive Cockpit Controller (Revamp Pass 2)
-   Cascading Brand -> Model · GPU translate3d H-Gate · Scroll-Deferred Gauges
+   PakVal — Live ML Valuation & Automotive Cockpit Controller (FastAPI Edition)
+   Resilient init · Cascading Brand -> Model · GPU translate3d H-Gate
    ========================================================================== */
 
 let bootstrapData = null;
@@ -30,6 +30,7 @@ function formatSearchType(searchType, folds) {
 }
 
 function animateNumber(el, from, to, duration = 340) {
+  if (!el) return;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     el.textContent = formatPKR(to);
     return;
@@ -91,10 +92,16 @@ function updateOdometerVisual(km) {
   const clamped = Math.max(0, Math.min(300000, Number(km) || 0));
   const ratio = clamped / 300000;
   const arcLen = 264;
-  $("odometerArc").style.strokeDashoffset = String(arcLen * (1 - ratio));
+  if ($("odometerArc")) {
+    $("odometerArc").style.strokeDashoffset = String(arcLen * (1 - ratio));
+  }
   const deg = -90 + ratio * 180;
-  $("odometerNeedle").style.transform = `rotate(${deg}deg)`;
-  $("gaugeKmReadout").textContent = `${Math.round(clamped).toLocaleString("en-US")} km`;
+  if ($("odometerNeedle")) {
+    $("odometerNeedle").style.transform = `rotate(${deg}deg)`;
+  }
+  if ($("gaugeKmReadout")) {
+    $("gaugeKmReadout").textContent = `${Math.round(clamped).toLocaleString("en-US")} km`;
+  }
 
   const slider = $("mileageSlider");
   if (slider) {
@@ -107,6 +114,7 @@ function updateOdometerVisual(km) {
 
 function updateStageHeader() {
   const payload = getFormPayload();
+  if (!payload.brand || !payload.model) return;
   $("stageYearTag").textContent = String(payload.model_year);
   $("stageCarLabel").textContent = `${payload.brand} ${payload.model} · ${payload.transmission}`;
 }
@@ -184,6 +192,7 @@ function renderSensitivityCurve(curve, currentMileage) {
 }
 
 async function runPrediction() {
+  if (!bootstrapData) return;
   const btn = $("predictBtn");
   const btnLabel = btn.querySelector(".btn-label");
   btn.classList.add("is-loading");
@@ -197,8 +206,16 @@ async function runPrediction() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) throw new Error(await res.text());
-    const data = await res.json();
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(`HTTP ${res.status}: non-JSON response`);
+    }
+    if (!res.ok) {
+      throw new Error(data.detail || `HTTP ${res.status}`);
+    }
 
     animateNumber($("resultPkr"), lastDisplayedPrice || data.predicted_pkr * 0.85, data.predicted_pkr);
     animateNumber($("stagePrice"), lastDisplayedPrice || data.predicted_pkr * 0.85, data.predicted_pkr);
@@ -208,8 +225,8 @@ async function runPrediction() {
     $("resultBand").textContent = `${data.range_low_units} – ${data.range_high_units} (± MAE)`;
     renderSensitivityCurve(data.mileage_curve, payload.mileage);
   } catch (err) {
-    $("resultUnits").textContent = "Error";
-    $("resultBand").textContent = err.message;
+    $("resultUnits").textContent = "Unavailable";
+    $("resultBand").textContent = String(err.message).slice(0, 64);
   } finally {
     btn.classList.remove("is-loading");
     if (btnLabel) btnLabel.textContent = "Calculate market price";
@@ -309,7 +326,7 @@ function animateArcGauges(bestMetrics, bestCvRmse) {
 
   requestAnimationFrame(() => {
     setArc("arcR2", bestMetrics.R2);
-    const medianPrice = bootstrapData.dataset_info.price_median_pkr || 2120000;
+    const medianPrice = bootstrapData?.dataset_info?.price_median_pkr || 2120000;
     setArc("arcMae", 1 - Math.min(0.85, bestMetrics.MAE / medianPrice));
     setArc("arcRmse", 1 - Math.min(0.85, bestMetrics.RMSE / (medianPrice * 2.2)));
     setArc("arcCv", 1 - Math.min(0.85, bestCvRmse / (medianPrice * 2.2)));
@@ -333,7 +350,6 @@ function moveKnobMechanical(targetX, targetY, gearText) {
     return;
   }
 
-  // 2-beat mechanical H-gate path: vertical to neutral -> across gate -> into gear
   knob.style.transform = `translate3d(${currentGearCoords.x}px, ${neutralY}px, 0)`;
   gearShiftTimers.push(
     setTimeout(() => {
@@ -405,16 +421,12 @@ function setupTiltStage() {
   });
 }
 
-function setupScrollObservers(bestMetrics, bestCvRmse) {
+function setupBaseScrollReveals() {
   const revealEls = document.querySelectorAll(".reveal-scroll");
   if (!("IntersectionObserver" in window)) {
     revealEls.forEach((el) => el.classList.add("is-visible"));
-    animateArcGauges(bestMetrics, bestCvRmse);
-    telemetryBarsVisible = true;
-    renderModelBars(currentMetric, true);
     return;
   }
-
   const revealObs = new IntersectionObserver(
     (entries, obs) => {
       entries.forEach((entry) => {
@@ -424,12 +436,22 @@ function setupScrollObservers(bestMetrics, bestCvRmse) {
         }
       });
     },
-    { threshold: 0.14 }
+    { threshold: 0.08 }
   );
   revealEls.forEach((el) => revealObs.observe(el));
+}
 
-  // Defer crimson radial arc sweep until #arcKpiGrid enters viewport
+function setupTelemetryObservers(bestMetrics, bestCvRmse) {
   const kpiGrid = $("arcKpiGrid");
+  const barsEl = $("modelBars");
+
+  if (!("IntersectionObserver" in window)) {
+    animateArcGauges(bestMetrics, bestCvRmse);
+    telemetryBarsVisible = true;
+    renderModelBars(currentMetric, true);
+    return;
+  }
+
   if (kpiGrid) {
     const kpiObs = new IntersectionObserver(
       (entries, obs) => {
@@ -438,13 +460,11 @@ function setupScrollObservers(bestMetrics, bestCvRmse) {
           obs.unobserve(kpiGrid);
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.15 }
     );
     kpiObs.observe(kpiGrid);
   }
 
-  // Defer benchmark bar scaleX sweep until #modelBars enters viewport
-  const barsEl = $("modelBars");
   if (barsEl) {
     const barsObs = new IntersectionObserver(
       (entries, obs) => {
@@ -456,15 +476,81 @@ function setupScrollObservers(bestMetrics, bestCvRmse) {
           obs.unobserve(barsEl);
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.15 }
     );
     barsObs.observe(barsEl);
   }
 }
 
 async function init() {
-  const res = await fetch("/api/bootstrap");
-  bootstrapData = await res.json();
+  // Always wire UI interactions & scroll reveals first so sections never stay hidden
+  setupBaseScrollReveals();
+  setupGearShifter();
+  setupTiltStage();
+  updateOdometerVisual($("mileage").value);
+
+  const menuBtn = $("mobileMenuBtn");
+  const nav = document.querySelector(".nav-links");
+  if (menuBtn && nav) {
+    menuBtn.addEventListener("click", () => {
+      const open = nav.classList.toggle("is-open");
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+  }
+
+  $("predictForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runPrediction();
+  });
+
+  $("brand").addEventListener("change", () => {
+    syncModelsForBrand($("brand").value);
+    schedulePrediction();
+  });
+
+  $("mileage").addEventListener("input", (e) => {
+    updateOdometerVisual(e.target.value);
+    schedulePrediction();
+  });
+
+  $("mileageSlider").addEventListener("input", (e) => {
+    $("mileage").value = e.target.value;
+    updateOdometerVisual(e.target.value);
+    schedulePrediction();
+  });
+
+  ["model", "model_year", "engine_cc", "transmission", "fuel_type", "body_type", "city", "assembly", "color"].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener("change", schedulePrediction);
+  });
+
+  document.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".seg-btn").forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      currentMetric = btn.dataset.metric;
+      renderModelBars(currentMetric, telemetryBarsVisible);
+    });
+  });
+
+  // Load real metrics, metadata, and Brand -> Model map from FastAPI
+  try {
+    const res = await fetch("/api/bootstrap");
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error(`Bootstrap HTTP ${res.status}: ${text.slice(0, 120)}`);
+    }
+    bootstrapData = JSON.parse(text);
+  } catch (err) {
+    console.error("PakVal bootstrap failed:", err);
+    $("resultUnits").textContent = "API Error";
+    $("resultBand").textContent = String(err.message).slice(0, 64);
+    return;
+  }
 
   const {
     dataset_info,
@@ -510,60 +596,10 @@ async function init() {
   populateSelect("assembly", category_options.assembly || [], "Local");
   populateSelect("paint_condition", category_options.paint_condition || [], "Total Genuine");
 
-  $("predictForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    runPrediction();
-  });
-
-  $("brand").addEventListener("change", () => {
-    syncModelsForBrand($("brand").value);
-    schedulePrediction();
-  });
-
-  $("mileage").addEventListener("input", (e) => {
-    updateOdometerVisual(e.target.value);
-    schedulePrediction();
-  });
-
-  $("mileageSlider").addEventListener("input", (e) => {
-    $("mileage").value = e.target.value;
-    updateOdometerVisual(e.target.value);
-    schedulePrediction();
-  });
-
-  ["model", "model_year", "engine_cc", "transmission", "fuel_type", "body_type", "city", "assembly", "color"].forEach((id) => {
-    const el = $(id);
-    if (el) el.addEventListener("change", schedulePrediction);
-  });
-
-  document.querySelectorAll(".seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".seg-btn").forEach((b) => {
-        b.classList.remove("active");
-        b.setAttribute("aria-selected", "false");
-      });
-      btn.classList.add("active");
-      btn.setAttribute("aria-selected", "true");
-      currentMetric = btn.dataset.metric;
-      renderModelBars(currentMetric, telemetryBarsVisible);
-    });
-  });
-
-  const menuBtn = $("mobileMenuBtn");
-  const nav = document.querySelector(".nav-links");
-  if (menuBtn && nav) {
-    menuBtn.addEventListener("click", () => {
-      const open = nav.classList.toggle("is-open");
-      menuBtn.setAttribute("aria-expanded", String(open));
-    });
-  }
-
-  setupGearShifter();
-  setupTiltStage();
   updateOdometerVisual($("mileage").value);
   renderModelBars(currentMetric, false);
   renderMetricsTable();
-  setupScrollObservers(best_metrics, best_cv_rmse);
+  setupTelemetryObservers(best_metrics, best_cv_rmse);
 
   await runPrediction();
 }

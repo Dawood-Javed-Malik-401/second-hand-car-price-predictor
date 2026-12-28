@@ -1,10 +1,10 @@
-from flask import Flask
+from fastapi import FastAPI
 from server import get_bootstrap
 
-app = Flask(__name__)
+app = FastAPI()
 
 
-@app.route("/", defaults={"path": ""}, methods=["GET"])
-@app.route("/<path:path>", methods=["GET"])
-def handler(path):
+@app.get("/")
+@app.get("/{path:path}")
+def handler(path: str = ""):
     return get_bootstrap()
