@@ -172,6 +172,7 @@ def predict_price():
 
 
 @app.get("/")
+@app.get("/api/index.py")
 def serve_index():
     return send_from_directory(WEB_DIR, "index.html")
 
