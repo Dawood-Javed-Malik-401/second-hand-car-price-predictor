@@ -89,3 +89,5 @@ streamlit run app.py
 - **No data leakage:** Imputer, scaler, and encoder are fitted strictly inside the `Pipeline` after `train_test_split`.
 - **No test-set tuning:** Hyperparameters and the winning model are chosen strictly using **k-fold CV RMSE** on the training set.
 - **Balanced evaluation:** Always reports **MAE, RMSE, and R²** together rather than a single misleading number.
+
+#
