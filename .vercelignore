@@ -1,0 +1,11 @@
+*.csv
+pakwheels.csv
+data/
+notebooks/
+reports/
+app.py
+src/train.py
+__pycache__/
+*.pyc
+.git/
+mlruns/
