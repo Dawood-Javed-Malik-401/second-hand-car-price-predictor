@@ -1,0 +1,65 @@
+{
+  "best_model": "Random Forest",
+  "selection_criterion": "Lowest 3-fold CV RMSE (training set only)",
+  "models": {
+    "Ridge Regression": {
+      "search_type": "grid",
+      "cv_folds": 3,
+      "best_cv_rmse": 2508659.746381838,
+      "best_params": {
+        "model__alpha": 1.0
+      },
+      "test_metrics": {
+        "MAE": 888318.693703607,
+        "RMSE": 2088702.6906427925,
+        "R2": 0.6762368755996023
+      }
+    },
+    "Lasso Regression": {
+      "search_type": "grid",
+      "cv_folds": 3,
+      "best_cv_rmse": 2509393.749020128,
+      "best_params": {
+        "model__alpha": 100.0
+      },
+      "test_metrics": {
+        "MAE": 886340.2490555118,
+        "RMSE": 2090696.1442360058,
+        "R2": 0.6756185829588843
+      }
+    },
+    "Random Forest": {
+      "search_type": "random",
+      "cv_folds": 3,
+      "best_cv_rmse": 1330671.1441995145,
+      "best_params": {
+        "model__n_estimators": 40,
+        "model__min_samples_split": 5,
+        "model__min_samples_leaf": 2,
+        "model__max_features": 0.5,
+        "model__max_depth": 20
+      },
+      "test_metrics": {
+        "MAE": 287900.2771975308,
+        "RMSE": 1031203.0085998026,
+        "R2": 0.921084470848446
+      }
+    },
+    "Gradient Boosting": {
+      "search_type": "random",
+      "cv_folds": 3,
+      "best_cv_rmse": 1495017.5335267058,
+      "best_params": {
+        "model__subsample": 0.5,
+        "model__n_estimators": 100,
+        "model__max_depth": 3,
+        "model__learning_rate": 0.12
+      },
+      "test_metrics": {
+        "MAE": 549840.0592475658,
+        "RMSE": 1357038.9015254932,
+        "R2": 0.8633345533244131
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Data & generated artifacts (keep raw CSVs out of Git because they are large)
+*.csv
+data/raw/*.csv
+data/processed/*.csv
+
+# Jupyter / Databricks local temp
+.ipynb_checkpoints/
+mlruns/
