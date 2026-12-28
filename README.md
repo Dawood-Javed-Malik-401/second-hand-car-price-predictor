@@ -1,5 +1,7 @@
 # Used Car Price Prediction System (PKR)
 
+AUTHORS: MUHAMMAD ABDULLAH HANIF , DAWOOD JAVED MALIK , HAFIZ AHMAD, ABDULLAH MALIK
+
 A BS Artificial Intelligence project predicting used-car selling prices in **Pakistani Rupees (PKR)** using real-world vehicle data, an end-to-end **Scikit-learn Pipeline**, **Databricks MLflow trials**, and a **Streamlit** web application.
 
 > **Important:** This project contains **no synthetic datasets, fake metrics, or hardcoded predictions**. You must supply a real Pakistani used-car CSV dataset (e.g., from Kaggle / PakWheels).
