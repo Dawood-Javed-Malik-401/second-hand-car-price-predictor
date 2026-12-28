@@ -25,7 +25,7 @@ BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "models" / "best_model.joblib"
 METRICS_PATH = BASE_DIR / "models" / "metrics.json"
 METADATA_PATH = BASE_DIR / "models" / "metadata.json"
-WEB_DIR = BASE_DIR / "web"
+WEB_DIR = BASE_DIR / "public"
 FIGURES_DIR = BASE_DIR / "reports" / "figures"
 
 app = Flask(__name__, static_folder=None)
